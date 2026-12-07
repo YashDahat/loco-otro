@@ -1,169 +1,166 @@
 import { useState } from 'react';
-import { useParams, Link } from 'react-router-dom';
-import { useOrder, useCancelOrder } from '@/hooks/orderHooks';
-import FeedbackForm from '@/components/FeedbackForm';
-import type { PaymentState } from '@/types/order';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Link, useParams } from 'react-router-dom';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { CalendarPlus, MapPin, MessageCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
-import {
-  Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription,
-} from '@/components/ui/dialog';
 import { Textarea } from '@/components/ui/textarea';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import FeedbackForm from '@/components/FeedbackForm';
+import { useCancelOrder } from '@/hooks/orderHooks';
+import { siteService, type SiteStage } from '@/services/siteService';
+import { HankoStamp } from '@/components/site/bits';
+import { ARRIVAL_NOTE, MAPS_URL, WORKFLOW_LABEL, WHATSAPP_URL, inr, prettyDate, prettyTime } from '@/lib/site';
 
-const PAYMENT_LABEL: Record<PaymentState, string> = {
-  AWAITING_PAYMENT: 'Awaiting payment',
-  PAID: 'Paid',
-  FAILED: 'Failed',
-  REFUND_PENDING: 'Refund pending',
-  REFUNDED: 'Refunded',
-};
+const SUCCESS = new Set(['COMPLETED', 'PICKED_UP']);
 
-/** Customer order detail: items, totals, current stage + payment status, and a policy-aware cancel. */
 export default function OrderDetailPage() {
   const { id } = useParams<{ id: string }>();
-  const orderId = id ? Number(id) : null;
-  const { data: order, isLoading, isError } = useOrder(orderId);
+  const orderId = Number(id);
+  const qc = useQueryClient();
   const cancel = useCancelOrder();
   const [confirming, setConfirming] = useState(false);
   const [reason, setReason] = useState('');
 
-  if (isLoading) {
-    return <p className="page page--narrow text-sm text-muted-foreground">Loading…</p>;
-  }
-  if (isError || !order) {
+  const view = useQuery({
+    queryKey: ['site-order', orderId],
+    queryFn: () => siteService.getOrder(orderId),
+    enabled: Number.isFinite(orderId),
+    refetchInterval: (q) => {
+      const o = q.state.data?.order;
+      const stage = q.state.data?.stages.find((s) => s.code === o?.currentStageCode);
+      return stage?.terminal ? false : 30000;
+    },
+  });
+  const menu = useQuery({ queryKey: ['menu', 'all'], queryFn: () => siteService.menu() });
+
+  if (view.isLoading) return <p className="page page--narrow text-muted-foreground">Loading…</p>;
+  if (view.isError || !view.data) {
     return (
-      <div className="page page--narrow">
-        <p className="text-sm text-muted-foreground">Order not found.</p>
-        <Button asChild variant="link" className="px-0"><Link to="/orders">← Back to orders</Link></Button>
+      <div className="page page--narrow space-y-2">
+        <p className="text-muted-foreground">We could not find that order.</p>
+        <Button asChild variant="link" className="px-0"><Link to="/orders">Back to orders</Link></Button>
       </div>
     );
   }
 
-  const doCancel = () => {
-    cancel.mutate({ id: order.id, reason: reason.trim() }, { onSuccess: () => setConfirming(false) });
-  };
+  const { order, details, stages, history } = view.data;
+  const wf = order.workflowCode;
+  const current = order.currentStageCode ?? '';
+  const doneCodes = new Set(history.map((h) => h.stageCode));
+  const currentStage = stages.find((s) => s.code === current);
+  const failed = current === 'CANCELLED' || current === 'NO_SHOW';
+  const timeline: SiteStage[] = stages
+    .filter((s) => !(wf === 'table' && s.code === 'PLACED' && current !== 'PLACED'))
+    .filter((s) => (s.code === 'CANCELLED' || s.code === 'NO_SHOW') ? s.code === current : true)
+    .sort((a, b) => a.ordinal - b.ordinal);
+  const success = SUCCESS.has(current);
+  const slugById = new Map((menu.data ?? []).map((m) => [m.id, m.slug]));
+
+  const doCancel = () =>
+    cancel.mutate({ id: order.id, reason: reason.trim() }, {
+      onSuccess: () => { setConfirming(false); void qc.invalidateQueries({ queryKey: ['site-order', orderId] }); void qc.invalidateQueries({ queryKey: ['orders', 'mine'] }); },
+    });
 
   return (
     <div className="page page--narrow space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <Button asChild variant="link" className="px-0 text-muted-foreground"><Link to="/orders">← My orders</Link></Button>
-          <h1 className="text-2xl font-bold">{order.orderNumber}</h1>
-        </div>
-        <div className="flex items-center gap-2">
-          <Badge variant="outline">{order.currentStageCode ?? '—'}</Badge>
-          <Badge variant="secondary">{PAYMENT_LABEL[order.paymentState]}</Badge>
-        </div>
+      <div>
+        <Button asChild variant="link" className="px-0 text-muted-foreground"><Link to="/orders">My orders and bookings</Link></Button>
+        <h1 className="font-brush text-4xl">{WORKFLOW_LABEL[wf] ? WORKFLOW_LABEL[wf].replace(/^./, (c) => c.toUpperCase()) : 'Order'}</h1>
+        <p className="text-muted-foreground">{order.orderNumber} · {order.paymentState === 'AWAITING_PAYMENT' ? 'Awaiting payment' : order.paymentState === 'PAID' ? 'Paid' : order.paymentState === 'REFUNDED' ? 'Refunded' : order.paymentState === 'REFUND_PENDING' ? 'Refund on its way' : order.total === 0 ? 'No payment needed' : order.paymentState}</p>
       </div>
 
-      {order.paymentState === 'AWAITING_PAYMENT' && order.paymentMode === 'ONLINE' && (
-        <p className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-800 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200">
-          Payment is still pending for this order.
-        </p>
-      )}
-      {order.refundAmount != null && order.refundAmount > 0 && (
-        <p className="rounded-md border bg-muted p-3 text-sm">
-          Refund of ₹{order.refundAmount} is {order.paymentState === 'REFUNDED' ? 'complete' : 'being processed'}.
-        </p>
+      {order.paymentState === 'AWAITING_PAYMENT' && order.total > 0 && order.paymentMode === 'ONLINE' && (
+        <p className="rounded border border-border bg-card p-3 text-sm text-card-foreground">Payment is still pending. If you closed the payment window, cancel this order below and place it again.</p>
       )}
 
-      <Card>
-        <CardHeader><CardTitle className="text-base">Items</CardTitle></CardHeader>
-        <CardContent className="space-y-2">
-          {order.items.map((it, i) => (
-            <div key={i} className="flex justify-between text-sm">
-              <span>
-                {it.name}
-                {it.variantLabel ? ` (${it.variantLabel})` : ''} × {it.quantity}
-              </span>
-              <span>₹{it.unitPrice * it.quantity}</span>
-            </div>
-          ))}
-          <div className="space-y-1 border-t pt-2 text-sm">
-            <div className="flex justify-between text-muted-foreground">
-              <span>Subtotal</span><span>₹{order.subtotal}</span>
-            </div>
-            {order.adjustments.map((a, i) => (
-              <div key={i} className="flex justify-between text-muted-foreground">
-                <span>{a.label}</span><span>₹{a.amount}</span>
-              </div>
-            ))}
-            <div className="flex justify-between font-semibold">
-              <span>Total</span><span>₹{order.total}</span>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader><CardTitle className="text-base">Fulfilment</CardTitle></CardHeader>
-        <CardContent className="space-y-2 text-sm">
-          <div className="flex justify-between">
-            <span className="text-muted-foreground">Method</span>
-            <span>{order.fulfillmentType === 'SELF_PICKUP' ? 'Self-pickup' : 'Delivery'}</span>
-          </div>
-          {order.branchName && (
-            <div className="flex justify-between">
-              <span className="text-muted-foreground">Outlet</span>
-              <span>{order.branchName}</span>
-            </div>
-          )}
-          <div className="flex justify-between">
-            <span className="text-muted-foreground">Payment</span>
-            <span>{order.paymentMode === 'PAY_AT_COUNTER' ? 'Pay at counter' : 'Online'}</span>
-          </div>
-          {order.fulfillmentType === 'DELIVERY' && order.shippingAddress && (
-            <div className="border-t pt-2">
-              <p className="mb-1 text-muted-foreground">Delivery address</p>
-              <address className="not-italic">
-                {(order.shippingAddress.contactName || order.shippingAddress.phone) && (
-                  <div>
-                    {order.shippingAddress.contactName}
-                    {order.shippingAddress.contactName && order.shippingAddress.phone ? ' · ' : ''}
-                    {order.shippingAddress.phone}
-                  </div>
-                )}
-                {order.shippingAddress.line1 && <div>{order.shippingAddress.line1}</div>}
-                {order.shippingAddress.line2 && <div>{order.shippingAddress.line2}</div>}
+      <section aria-labelledby="tl-h" className="rounded border border-border bg-card p-5 text-card-foreground">
+        <h2 id="tl-h" className="text-lg font-extrabold">Where it stands</h2>
+        <ol className="mt-4 space-y-4">
+          {timeline.map((s) => {
+            const done = doneCodes.has(s.code) && s.code !== current;
+            const isCurrent = s.code === current;
+            return (
+              <li key={s.code} className="flex items-center gap-4" aria-current={isCurrent ? 'step' : undefined}>
+                <HankoStamp label={done ? 'DONE' : isCurrent ? 'NOW' : String(s.ordinal)} done={done || isCurrent} />
                 <div>
-                  {[order.shippingAddress.city, order.shippingAddress.state, order.shippingAddress.pincode]
-                    .filter(Boolean).join(', ')}
+                  <p className={`font-semibold ${!done && !isCurrent ? 'text-muted-foreground' : ''}`}>{s.label}</p>
+                  {isCurrent && !s.terminal && s.targetMinutes ? <p className="text-sm text-muted-foreground">Usually within about {s.targetMinutes >= 120 ? `${Math.round(s.targetMinutes / 60)} hours` : `${s.targetMinutes} minutes`}</p> : null}
+                  {isCurrent && wf === 'table' && current === 'REQUESTED' && <p className="text-sm text-muted-foreground">We will confirm within about 20 minutes.</p>}
+                  {isCurrent && wf === 'brunch' && current === 'BOOKED' && <p className="text-sm text-muted-foreground">Free cancellation until your table is set (Saturday 6 pm).</p>}
                 </div>
-              </address>
-            </div>
-          )}
-        </CardContent>
-      </Card>
+              </li>
+            );
+          })}
+        </ol>
+        {failed && <p className="mt-3 text-sm text-muted-foreground">{current === 'CANCELLED' ? (order.refundAmount ? `Refund of ${inr(order.refundAmount)} is ${order.paymentState === 'REFUNDED' ? 'complete' : 'on its way'}.` : 'This was cancelled.') : 'The table was not used.'}</p>}
+      </section>
 
-      {!order.feedbackSubmitted && <FeedbackForm orderId={order.id} />}
-
-      {order.cancellable && (
-        <Button variant="destructive" onClick={() => setConfirming(true)}>
-          Cancel order
-        </Button>
+      {details && (
+        <section aria-labelledby="dt-h" className="space-y-2 rounded border border-border bg-card p-5 text-card-foreground">
+          <h2 id="dt-h" className="text-lg font-extrabold">Details</h2>
+          <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
+            {details.date && <><dt className="text-muted-foreground">When</dt><dd>{prettyDate(details.date)}{details.time ? ` at ${prettyTime(details.time)}` : ''}</dd></>}
+            {details.seating && <><dt className="text-muted-foreground">Seating</dt><dd>{details.seating.toLowerCase()}</dd></>}
+            {details.partySize ? <><dt className="text-muted-foreground">Party</dt><dd>{details.partySize}</dd></> : null}
+            {details.seats ? <><dt className="text-muted-foreground">Seats</dt><dd>{details.seats}</dd></> : null}
+            {details.occasion && details.occasion !== 'none' && <><dt className="text-muted-foreground">Occasion</dt><dd>{details.occasion}</dd></>}
+            {details.name && <><dt className="text-muted-foreground">Name</dt><dd>{details.name} {details.phone}</dd></>}
+            {details.teamName && <><dt className="text-muted-foreground">Team</dt><dd>{details.teamName}</dd></>}
+            {details.notes && <><dt className="text-muted-foreground">Notes</dt><dd>{details.notes}</dd></>}
+          </dl>
+          <div className="flex flex-wrap gap-3 pt-2">
+            <Button variant="outline" className="min-h-11" onClick={() => siteService.downloadIcs(order.id)}><CalendarPlus size={16} aria-hidden="true" /> Add to calendar</Button>
+            <Button asChild variant="outline" className="min-h-11"><a href={MAPS_URL} target="_blank" rel="noopener noreferrer"><MapPin size={16} aria-hidden="true" /> Get directions</a></Button>
+            {wf === 'brunch' && <Button asChild variant="outline" className="min-h-11"><a target="_blank" rel="noopener noreferrer" href={`https://wa.me/?text=${encodeURIComponent('Sunday brunch at Loco Otro, Aundh? ' + window.location.origin + '/brunch')}`}>Share on WhatsApp</a></Button>}
+          </div>
+          {wf !== 'pickup' && <p className="pt-2 text-sm text-muted-foreground">{ARRIVAL_NOTE}</p>}
+        </section>
       )}
+
+      <section aria-labelledby="it-h" className="rounded border border-border bg-card p-5 text-card-foreground">
+        <h2 id="it-h" className="text-lg font-extrabold">Items</h2>
+        <ul className="mt-2 space-y-1 text-sm">
+          {order.items.map((it, i) => <li key={i} className="flex justify-between gap-3"><span>{it.name} × {it.quantity}</span><span>{inr(it.unitPrice * it.quantity)}</span></li>)}
+        </ul>
+        {order.adjustments.map((a, i) => <p key={i} className="flex justify-between text-sm text-muted-foreground"><span>{a.label}</span><span>{inr(a.amount)}</span></p>)}
+        <p className="mt-2 flex justify-between font-extrabold"><span>Total</span><span>{order.total > 0 ? inr(order.total) : 'Free'}</span></p>
+      </section>
+
+      {success && !order.feedbackSubmitted && <FeedbackForm orderId={order.id} />}
+      {success && (
+        <section aria-labelledby="rate-h" className="rounded border border-border bg-card p-5 text-card-foreground">
+          <h2 id="rate-h" className="text-lg font-extrabold">{wf === 'table' ? 'Rate the dishes you had' : 'Rate what you had'}</h2>
+          <p className="text-sm text-muted-foreground">Reviews earn coins for writing them, whatever you rate. Details are in the <Link to="/loyalty-terms" className="text-link underline">loyalty terms</Link>.</p>
+          <ul className="mt-2 space-y-1">
+            {wf === 'table' ? (
+              <li><Link to="/menu" className="text-link inline-flex min-h-11 items-center underline">Pick a dish on the menu to review</Link></li>
+            ) : order.items.map((it, i) => {
+              const slug = slugById.get(it.itemId);
+              return slug ? <li key={i}><Link to={`/products/${slug}`} className="text-link inline-flex min-h-11 items-center underline">Review {it.name}</Link></li> : null;
+            })}
+          </ul>
+        </section>
+      )}
+
+      <div className="flex flex-wrap items-center gap-3">
+        {order.cancellable && currentStage && <Button variant="destructive" className="min-h-11" onClick={() => setConfirming(true)}>Cancel {wf === 'table' ? 'booking' : 'order'}</Button>}
+        <Button asChild variant="outline" className="min-h-11"><Link to="/support">Need help with this {wf === 'table' ? 'booking' : 'order'}?</Link></Button>
+        <Button asChild variant="ghost" className="min-h-11"><a href={WHATSAPP_URL} target="_blank" rel="noopener noreferrer"><MessageCircle size={16} aria-hidden="true" /> WhatsApp us</a></Button>
+        <Button asChild variant="ghost" className="min-h-11"><Link to="/account/hub">My account</Link></Button>
+      </div>
 
       <Dialog open={confirming} onOpenChange={setConfirming}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Cancel this order?</DialogTitle>
+            <DialogTitle>Cancel this {wf === 'table' ? 'booking' : 'order'}?</DialogTitle>
             <DialogDescription>
-              {order.refundPreview != null && order.refundPreview > 0
-                ? `You'll be refunded ₹${order.refundPreview} per the current stage's policy.`
-                : 'No refund applies at the current stage.'}
+              {order.refundPreview != null && order.refundPreview > 0 ? `You will be refunded ${inr(order.refundPreview)}.` : 'Nothing was charged for this, so there is nothing to refund.'}
             </DialogDescription>
           </DialogHeader>
-          <Textarea
-            placeholder="Reason (optional)"
-            value={reason}
-            onChange={(e) => setReason(e.target.value)}
-          />
+          <Textarea placeholder="Reason (optional)" value={reason} onChange={(e) => setReason(e.target.value)} />
           <DialogFooter>
-            <Button variant="outline" onClick={() => setConfirming(false)}>Keep order</Button>
-            <Button variant="destructive" disabled={cancel.isPending} onClick={doCancel}>
-              {cancel.isPending ? 'Cancelling…' : 'Cancel order'}
-            </Button>
+            <Button variant="outline" onClick={() => setConfirming(false)}>Keep it</Button>
+            <Button variant="destructive" disabled={cancel.isPending} onClick={doCancel}>{cancel.isPending ? 'Cancelling…' : 'Cancel'}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

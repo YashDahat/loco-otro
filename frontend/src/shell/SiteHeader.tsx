@@ -1,9 +1,10 @@
 // GENERATED foundation scaffold — do not edit by hand.
 // Configurable site header. All content and design comes from props (see SiteHeaderProps).
 // Business-specific values live in src/config/siteConfig.ts, which the LLM generates.
+// Only site-specific edit: a "My account" button for signed-in users (desktop actions + mobile menu).
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Menu, X, ShoppingCart, LayoutDashboard } from 'lucide-react';
+import { Menu, X, ShoppingCart, LayoutDashboard, UserRound } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/context/AuthContext';
 import { useCart } from '@/cart';
@@ -127,13 +128,24 @@ export default function SiteHeader({
           {adminButton(false)}
           {showAuth && (
             isAuthenticated ? (
-              <Button
-                variant="ghost"
-                onClick={handleLogout}
-                className={`${textClass} ${hoverClass} transition-colors duration-200`}
-              >
-                Logout
-              </Button>
+              <>
+                <Link to="/account" data-testid="my-account-link">
+                  <Button
+                    variant="ghost"
+                    className={`gap-2 ${textClass} ${hoverClass} transition-colors duration-200`}
+                  >
+                    <UserRound size={16} aria-hidden="true" />
+                    My account
+                  </Button>
+                </Link>
+                <Button
+                  variant="ghost"
+                  onClick={handleLogout}
+                  className={`${textClass} ${hoverClass} transition-colors duration-200`}
+                >
+                  Logout
+                </Button>
+              </>
             ) : (
               <>
                 <Link to="/login">
@@ -164,7 +176,7 @@ export default function SiteHeader({
           <button
             type="button"
             onClick={() => setMobileOpen(o => !o)}
-            className={`p-2 rounded-md transition-colors duration-200 ${hoverClass}`}
+            className={`p-2 min-h-11 min-w-11 rounded-md transition-colors duration-200 ${hoverClass}`}
             aria-label="Toggle navigation menu"
             aria-expanded={mobileOpen}
             data-testid="nav-mobile-toggle"
@@ -177,6 +189,11 @@ export default function SiteHeader({
       {/* Mobile menu */}
       {mobileOpen && (
         <nav className={`md:hidden mt-3 border-t border-border pt-4 flex flex-col gap-4 site-container`}>
+          {ctaButton && (
+            <Link to={ctaButton.href} onClick={close}>
+              <Button className={`w-full rounded-full font-semibold ${ctaClass}`}>{ctaButton.label}</Button>
+            </Link>
+          )}
           {navLinks.map(link =>
             link.external ? (
               <a
@@ -204,18 +221,19 @@ export default function SiteHeader({
             <div className="flex items-center gap-3 pt-2 border-t border-border">{adminButton(true)}</div>
           )}
           <div className="flex items-center gap-3 pt-2 border-t border-border">
-            {ctaButton && (
-              <Link to={ctaButton.href} onClick={close} className="flex-1">
-                <Button className={`w-full rounded-full font-semibold ${ctaClass}`}>
-                  {ctaButton.label}
-                </Button>
-              </Link>
-            )}
             {showAuth && (
               isAuthenticated ? (
-                <Button variant="ghost" onClick={handleLogout} className={`${textClass} ${hoverClass}`}>
-                  Logout
-                </Button>
+                <>
+                  <Link to="/account" onClick={close}>
+                    <Button variant="ghost" className={`gap-2 ${textClass} ${hoverClass}`}>
+                      <UserRound size={16} aria-hidden="true" />
+                      My account
+                    </Button>
+                  </Link>
+                  <Button variant="ghost" onClick={handleLogout} className={`${textClass} ${hoverClass}`}>
+                    Logout
+                  </Button>
+                </>
               ) : (
                 <>
                   <Link to="/login" onClick={close}>

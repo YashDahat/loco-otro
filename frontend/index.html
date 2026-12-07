@@ -4,7 +4,26 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>WebApp Foundation</title>
+    <title>Loco Otro | Tapas bar in Aundh, Pune</title>
+    <meta name="description" content="Loco Otro is a tapas bar in Aundh, Pune. Coffee and avocado toast from 8 am, tacos and stout till midnight, live music on Sundays. Book a table, Sunday brunch or order for pickup." />
+    <meta name="theme-color" content="#18191B" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Kaushan+Script&family=Martel+Sans:wght@400;600;800&display=swap" rel="stylesheet" />
+    <script>
+      (function () {
+        document.documentElement.classList.add('js');
+        try {
+          if (!localStorage.getItem('theme')) {
+            var h = Number(new Intl.DateTimeFormat('en-GB', { hour: 'numeric', hour12: false, timeZone: 'Asia/Kolkata' }).format(new Date()));
+            localStorage.setItem('theme', h >= 8 && h < 17 ? 'light' : 'dark');
+          }
+        } catch (e) {}
+      })();
+    </script>
+    <script type="application/ld+json">
+      {"@context":"https://schema.org","@type":"BarOrPub","name":"Loco Otro","servesCuisine":["Tapas","Mexican","Continental"],"telephone":"+918956575607","address":{"@type":"PostalAddress","streetAddress":"Aquila, next to Kirloskar House, Anand Park, Aundh","addressLocality":"Pune","addressRegion":"Maharashtra","postalCode":"411067","addressCountry":"IN"},"geo":{"@type":"GeoCoordinates","latitude":18.555741,"longitude":73.807547},"aggregateRating":{"@type":"AggregateRating","ratingValue":"4.5","reviewCount":"1294"}}
+    </script>
   </head>
   <body>
     <div id="root"></div>
