@@ -1,0 +1,169 @@
+/* design: concept=haori-ura reversible lining x Goan azulejo tiles (Dia/Noche faces); palette=slate #18191B / cream #F7F4EE / olive #4A5844 / terracotta #C85A32 / amber #E5A93C; display=Kaushan Script; body=Martel Sans; hero=split day-night poster with vertical brush title on the seam; signature-motion=lining turns: night panel slides over day with tile pattern reveal */
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    /* Layout tokens (shared page frame, phone to TV) */
+    --page-gutter: clamp(1rem, 4vw, 4rem);
+    --page-max: 105rem;
+    --page-narrow: 64rem;
+    --page-text: 46rem;
+    --page-form: 28rem;
+    --page-y: clamp(1.5rem, 4vw, 3.5rem);
+    --section-y: clamp(2.5rem, 7vw, 6rem);
+
+    /* Dia face: plain outer cloth, washi cream */
+    --background: 40 33% 95%;
+    --foreground: 220 5% 10%;
+    --card: 0 0% 100%;
+    --card-foreground: 220 5% 10%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 220 5% 10%;
+    --primary: 15 69% 38%;
+    --primary-foreground: 40 33% 97%;
+    --secondary: 40 25% 90%;
+    --secondary-foreground: 220 5% 10%;
+    --muted: 40 25% 91%;
+    --muted-foreground: 38 7% 33%;
+    --accent: 40 30% 86%;
+    --accent-foreground: 220 5% 10%;
+    --destructive: 4 70% 38%;
+    --destructive-foreground: 40 33% 97%;
+    --border: 38 18% 80%;
+    --input: 38 18% 72%;
+    --ring: 15 69% 38%;
+    --radius: 0.25rem;
+
+    --amber: 39 76% 56%;
+    --terracotta: 15 59% 49%;
+    --olive: 105 14% 31%;
+    --slate: 220 5% 10%;
+    --cream: 40 33% 95%;
+    --link: 15 69% 38%;
+  }
+  .dark {
+    /* Noche face: the coat turned inside out, slate with tile lining */
+    --background: 220 5% 10%;
+    --foreground: 40 33% 95%;
+    --card: 225 4% 15%;
+    --card-foreground: 40 33% 95%;
+    --popover: 225 4% 15%;
+    --popover-foreground: 40 33% 95%;
+    --primary: 39 76% 56%;
+    --primary-foreground: 220 5% 10%;
+    --secondary: 225 4% 20%;
+    --secondary-foreground: 40 33% 95%;
+    --muted: 225 4% 19%;
+    --muted-foreground: 38 12% 69%;
+    --accent: 225 4% 24%;
+    --accent-foreground: 40 33% 95%;
+    --destructive: 4 70% 52%;
+    --destructive-foreground: 40 33% 97%;
+    --border: 38 8% 28%;
+    --input: 38 8% 36%;
+    --ring: 39 76% 56%;
+    --link: 14 70% 62%;
+  }
+}
+
+@layer base {
+  * { @apply border-border; }
+  html { scroll-behavior: smooth; }
+  body {
+    @apply bg-background text-foreground;
+    margin: 0;
+    font-family: 'Martel Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+    font-size: 1.0625rem;
+    line-height: 1.6;
+  }
+  :focus-visible { outline: 2px solid hsl(var(--ring)); outline-offset: 2px; }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+}
+
+@layer base {
+  @media (min-width: 1600px) {
+    html { font-size: clamp(16px, calc(0.25vw + 12px), 20px); }
+  }
+}
+
+/* Shared page frame */
+@layer components {
+  .site-container {
+    width: 100%;
+    max-width: calc(var(--page-max) + 2 * var(--page-gutter));
+    margin-inline: auto;
+    padding-inline: var(--page-gutter);
+  }
+  .page { @apply site-container; padding-block: var(--page-y); }
+  .page--narrow { max-width: calc(var(--page-narrow) + 2 * var(--page-gutter)); }
+  .page--text { max-width: calc(var(--page-text) + 2 * var(--page-gutter)); }
+  .page--form { max-width: calc(var(--page-form) + 2 * var(--page-gutter)); }
+  .section { padding-block: var(--section-y); }
+
+  .font-brush { font-family: 'Kaushan Script', 'Martel Sans', cursive; font-weight: 400; letter-spacing: 0.01em; }
+  .text-link { color: hsl(var(--link)); }
+  .text-terracotta { color: hsl(var(--link)); }
+  .band-olive { background: hsl(var(--olive)); color: hsl(var(--cream)); }
+  .band-slate { background: hsl(var(--slate)); color: hsl(var(--cream)); }
+  .band-cream { background: hsl(var(--cream)); color: hsl(var(--slate)); }
+  .band-surface { background: hsl(var(--card)); }
+
+  .hero-title { font-size: clamp(3rem, 9vw, 8.5rem); line-height: 0.95; }
+  .num-label { font-weight: 800; font-size: 0.875rem; letter-spacing: 0.12em; color: hsl(var(--link)); }
+  .num-label-light { color: hsl(var(--amber)); }
+  .thin-rule { border-top: 1px solid hsl(var(--muted-foreground) / 0.3); }
+
+  /* Azulejo tile lining: CSS quatrefoil at low opacity */
+  .tile-bg { position: relative; isolation: isolate; }
+  .tile-bg::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    opacity: 0.12;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='48' viewBox='0 0 48 48'%3E%3Cg fill='none' stroke='%23C85A32' stroke-width='1.5'%3E%3Ccircle cx='24' cy='12' r='8'/%3E%3Ccircle cx='24' cy='36' r='8'/%3E%3Ccircle cx='12' cy='24' r='8'/%3E%3Ccircle cx='36' cy='24' r='8'/%3E%3C/g%3E%3C/svg%3E");
+  }
+  .tile-strip {
+    height: 0.75rem;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='12' viewBox='0 0 24 12'%3E%3Cg fill='none' stroke='%23C85A32' stroke-width='1.2'%3E%3Ccircle cx='6' cy='6' r='4'/%3E%3Ccircle cx='18' cy='6' r='4'/%3E%3C/g%3E%3C/svg%3E");
+    background-repeat: repeat-x;
+  }
+
+  .hanko {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 2.75rem; height: 2.75rem; border-radius: 9999px;
+    border: 2px solid hsl(var(--link)); color: hsl(var(--link));
+    font-weight: 800; font-size: 0.65rem; letter-spacing: 0.06em;
+    transform: rotate(-8deg); flex-shrink: 0;
+  }
+  .hanko-done { background: hsl(var(--link) / 0.12); animation: press 0.25s ease-out both; }
+
+  .veg-dot { display: inline-flex; width: 1.1rem; height: 1.1rem; border: 2px solid #2E7D32; align-items: center; justify-content: center; border-radius: 2px; flex-shrink: 0; }
+  .veg-dot::after { content: ''; width: 0.5rem; height: 0.5rem; border-radius: 9999px; background: #2E7D32; }
+  .veg-dot--non { border-color: #B3261E; }
+  .veg-dot--non::after { background: #B3261E; }
+
+  .spine { position: absolute; left: 0.9rem; top: 0; bottom: 0; width: 2px; background: hsl(var(--link) / 0.5); transform-origin: top; }
+}
+
+/* Reveal: content is visible without JS; the .js class is added in index.html */
+.js .reveal { opacity: 0; transform: translateY(14px); transition: opacity 0.5s cubic-bezier(0.2, 0.7, 0.2, 1), transform 0.5s cubic-bezier(0.2, 0.7, 0.2, 1); }
+.js .reveal.in { opacity: 1; transform: none; }
+.js .reveal .brush-rule { transform: scaleX(0); transform-origin: left; transition: transform 0.45s cubic-bezier(0.2, 0.7, 0.2, 1) 0.15s; }
+.js .reveal.in .brush-rule { transform: scaleX(1); }
+.js .reveal .spine { transform: scaleY(0); transition: transform 0.9s linear; }
+.js .reveal.in .spine { transform: scaleY(1); }
+.brush-rule { display: block; height: 6px; width: 5rem; background: hsl(var(--terracotta)); border-radius: 3px; margin-top: 0.5rem; }
+
+@keyframes lining { from { transform: translateX(32%); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes press { from { transform: rotate(-8deg) scale(1.2); opacity: 0; } to { transform: rotate(-8deg) scale(1); opacity: 1; } }
+.hero-night { animation: lining 0.6s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+
+@media (prefers-reduced-motion: reduce) {
+  .js .reveal, .js .reveal.in { opacity: 1; transform: none; transition: none; }
+  .js .reveal .brush-rule, .js .reveal .spine { transform: none; transition: none; }
+  .hero-night, .hanko-done { animation: none; }
+}
